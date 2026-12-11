@@ -1,0 +1,65 @@
+# Environment and private configuration
+.env
+.env.*
+!.env.example
+config.local.php
+*.local.php
+
+# Credentials, keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials.json
+secrets.json
+auth.json
+.htpasswd
+.netrc
+
+# Dependencies and caches
+/vendor/
+/node_modules/
+/.cache/
+.cache/
+logs/
+*.log
+.phpunit.result.cache
+.php-cs-fixer.cache
+/coverage/
+
+# Runtime uploads (keep public security config and placeholders)
+/uploads/*
+!/uploads/.gitkeep
+!/uploads/.htaccess
+!/uploads/reports/
+!/uploads/reports/.gitkeep
+!/uploads/profiles/
+!/uploads/profiles/.gitkeep
+
+# Runtime and temporary data
+/tmp/
+/runtime/
+/storage/
+
+# Database dumps and runtime database files
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.sql.gz
+*.backup
+
+# Local backups and editor/OS files
+*.bak
+*.old
+*.orig
+*~
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+/.idea/
+/.vscode/

@@ -1,0 +1,23 @@
+# These rules require Apache AllowOverride (AuthConfig/FileInfo/Options or All).
+# If AllowOverride is disabled, add equivalent server-level denies.
+# See docs/setup.md for the required Apache configuration.
+Options -Indexes
+
+# Deny hidden configuration, repository metadata, documentation and deliverables.
+<FilesMatch "(?i)^(?:\.env(?:\..*)?|\.git.*|\.ht.*|README(?:\..*)?|EcoKampala Merged Deliverable\.pdf|figma-eco\.png|.*\.(?:sql|md|log|bak|old|orig|sql\.gz))$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule (^|/)\.git(?:/|$) - [F,L,NC]
+    RewriteRule ^(?:database|docs|includes)/ - [F,L,NC]
+    RewriteRule ^api/v1/(?:config|utils)/ - [F,L,NC]
+</IfModule>
+
+# Fallback for hosts without mod_rewrite.
+<IfModule mod_alias.c>
+    RedirectMatch 404 "(?i)/\.git(?:/|$)"
+    RedirectMatch 404 "(?i)/(?:database|docs|includes)(?:/|$)"
+    RedirectMatch 404 "(?i)/api/v1/(?:config|utils)(?:/|$)"
+</IfModule>

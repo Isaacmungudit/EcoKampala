@@ -1,0 +1,23 @@
+<?php
+require_once __DIR__.'/../../includes/admin_page.php';
+admin_page_start('Operations','operations','Create pickup schedules and cancel or restore schedules that have not started.');
+?>
+<div id="alert" class="alert error" hidden></div><div id="ok" class="alert success" hidden></div>
+<section class="card card-pad" style="margin-bottom:1rem">
+  <div class="section-title">New pickup</div><h2 style="margin:.25rem 0 1rem">Create schedule</h2>
+  <form id="scheduleForm">
+    <div class="form-row"><div class="field"><label for="zone_id">Zone</label><select id="zone_id" required><option value="">Select zone</option></select></div><div class="field"><label for="crew_id">Crew (optional)</label><select id="crew_id"><option value="">Leave unassigned</option></select></div></div>
+    <div class="form-row"><div class="field"><label for="pickup_date">Pickup date</label><input id="pickup_date" type="date" required></div><div class="field"><label for="time_window">Time window</label><input id="time_window" maxlength="50" placeholder="08:00 - 10:00" required></div></div>
+    <div class="field"><label for="waste_type">Waste type</label><input id="waste_type" maxlength="80" placeholder="General waste" required></div>
+    <div class="field"><label for="notes">Notes (optional)</label><input id="notes" maxlength="255"></div>
+    <button class="btn btn-primary" type="submit">Create pickup</button>
+  </form>
+</section>
+<section class="card card-pad"><div class="section-title">Schedules</div><h2 style="margin:.25rem 0 1rem">Pickup schedule list</h2><div class="table-wrap"><table><thead><tr><th>Date / time</th><th>Zone / crew</th><th>Waste</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div><p class="help">The list is limited to the latest 100 schedules. This screen does not send SMS or push notifications.</p></section>
+<script>
+const localDate=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);document.getElementById('pickup_date').min=localDate;
+async function loadOps(){const alert=document.getElementById('alert');try{const d=await App.api('/admin/operations');const zone=document.getElementById('zone_id'),crew=document.getElementById('crew_id');const zval=zone.value,cval=crew.value;zone.innerHTML='<option value="">Select zone</option>'+(d.zones||[]).map(z=>`<option value="${Number(z.id)}">${App.esc(z.name)}</option>`).join('');if(zval)zone.value=zval;crew.innerHTML='<option value="">Leave unassigned</option>'+(d.crews||[]).map(c=>`<option value="${Number(c.id)}" data-zone="${Number(c.zone_id||0)}">${App.esc(c.name)}</option>`).join('');if(cval)crew.value=cval;document.getElementById('rows').innerHTML=(d.schedules||[]).length?d.schedules.map(s=>{const mutable=['scheduled','cancelled'].includes(s.status);const next=s.status==='cancelled'?'scheduled':'cancelled';return `<tr><td><strong>${App.esc(s.pickup_date||'')}</strong><br><small>${App.esc(s.time_window||'')}</small></td><td>${App.esc(s.zone_name||'')}<br><small>${App.esc(s.crew_name||'Unassigned')}</small></td><td>${App.esc(s.waste_type||'')}<br><small>${App.esc(s.notes||'')}</small></td><td>${App.esc(s.status||'')}</td><td>${mutable?`<button class="btn btn-secondary schedule-status" data-id="${Number(s.id)}" data-status="${next}" type="button">${next==='cancelled'?'Cancel':'Restore'}</button>`:'—'}</td></tr>`;}).join(''):'<tr><td colspan="5" class="empty">No schedules found.</td></tr>';document.querySelectorAll('.schedule-status').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;try{await App.api(`/admin/schedules/${Number(b.dataset.id)}/status`,{method:'PATCH',body:{status:b.dataset.status}});await loadOps();}catch(e){App.setAlert(alert,'error',e.message||'Unable to update schedule.');}finally{b.disabled=false;}}));}catch(e){App.setAlert(alert,'error',e.message||'Unable to load operations.');}}
+document.getElementById('scheduleForm').addEventListener('submit',async e=>{e.preventDefault();const alert=document.getElementById('alert'),ok=document.getElementById('ok');App.setAlert(alert,'error','');const body={zone_id:zone_id.value,crew_id:crew_id.value||null,pickup_date:pickup_date.value,time_window:time_window.value.trim(),waste_type:waste_type.value.trim(),notes:notes.value.trim()};try{await App.api('/admin/schedules',{method:'POST',body});App.setAlert(ok,'success','Pickup schedule created.');e.target.reset();document.getElementById('pickup_date').min=localDate;await loadOps();}catch(err){App.setAlert(alert,'error',err.message||'Unable to create schedule.');}});
+loadOps();
+</script>
+<?php page_end(['role'=>'admin']); ?>

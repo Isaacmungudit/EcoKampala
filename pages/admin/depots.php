@@ -1,0 +1,23 @@
+<?php
+require_once __DIR__.'/../../includes/admin_page.php';
+admin_page_start('Depots','depots','Review depots, accepted materials, rates and manage authorized verifier accounts.');
+?>
+<div id="alert" class="alert error" hidden></div><div id="ok" class="alert success" hidden></div>
+<div id="cards" class="grid grid-2"><div class="card card-pad muted">Loading depot directory…</div></div>
+<p class="help" style="margin-top:1rem">Depot and material rates remain read-only here. Only verifier assignments can be changed. Confirm all addresses, materials and rates with the responsible operator before relying on them.</p>
+<script>
+let depotsCache=[],usersCache=[];
+function verifierOptions(){return '<option value="">Select verifier</option>'+usersCache.map(u=>`<option value="${Number(u.id)}">${App.esc(u.full_name)} — ${App.esc(u.role)}</option>`).join('');}
+function render(){
+  const box=document.getElementById('cards');
+  box.innerHTML=depotsCache.length?depotsCache.map(x=>`<article class="card card-pad" style="min-width:0"><div style="display:flex;justify-content:space-between;gap:.6rem;align-items:flex-start;flex-wrap:wrap"><div style="min-width:0;flex:1 1 220px"><h2 style="margin:.1rem 0 .35rem">${App.esc(x.name||'')}</h2><div>${App.esc(x.address||'')}</div></div><span class="badge ${Number(x.active)?'':'muted'}">${Number(x.active)?'Active':'Inactive'}</span></div><p class="help">${App.esc(x.opening_hours||'Hours not set')} · ${App.esc(x.contact_phone||'No phone listed')}</p><div class="section-title">Accepted materials</div>${(x.materials||[]).length?`<div class="table-wrap"><table><thead><tr><th>Material</th><th>Points/kg</th><th>Payout/kg</th></tr></thead><tbody>${x.materials.map(m=>`<tr><td>${App.esc(m.material_name||'')}</td><td>${App.esc(String(m.points_per_kg))}</td><td>${App.esc(String(m.payout_per_kg))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">No materials configured.</p>'}<div class="section-title" style="margin-top:1rem">Authorized verifiers</div>${(x.verifiers||[]).length?'<ul style="padding-left:1rem;margin:.4rem 0">'+x.verifiers.map(v=>`<li style="display:flex;justify-content:space-between;gap:.6rem;align-items:flex-start;flex-wrap:wrap;padding:.3rem 0"><span style="min-width:0;flex:1 1 180px">${App.esc(v.full_name||'')} — ${App.esc(v.role||'')} (${App.esc(v.mobile||'')})</span><button class="btn btn-secondary removeVerifier" data-depot="${Number(x.id)}" data-user="${Number(v.user_id)}" type="button">Remove</button></li>`).join('')+'</ul>':'<p class="muted">No verifier assignments.</p>'}<div class="form-row" style="margin-top:.6rem;align-items:end"><div class="field" style="margin:0"><label for="u${Number(x.id)}">Assign verifier</label><select id="u${Number(x.id)}" class="verifierSelect" data-depot="${Number(x.id)}">${verifierOptions()}</select></div><div class="field" style="margin:0"><button class="btn btn-primary assignVerifier" data-depot="${Number(x.id)}" type="button">Assign</button></div></div></article>`).join(''):'<div class="card card-pad empty">No depots configured.</div>';
+  bind();
+}
+function bind(){
+  document.querySelectorAll('.assignVerifier').forEach(b=>b.addEventListener('click',async()=>{const id=b.dataset.depot;const sel=document.querySelector(`.verifierSelect[data-depot="${id}"]`);const userId=sel.value;if(!userId){App.setAlert(document.getElementById('alert'),'error','Select a user to assign.');return;}b.disabled=true;try{await App.api(`/admin/depots/${id}/verifiers`,{method:'POST',body:{user_id:Number(userId)}});App.setAlert(document.getElementById('alert'),'error','');App.setAlert(document.getElementById('ok'),'success','Verifier assigned.');await load();}catch(e){App.setAlert(document.getElementById('alert'),'error',e.message||'Unable to assign verifier.');}finally{b.disabled=false;}}));
+  document.querySelectorAll('.removeVerifier').forEach(b=>b.addEventListener('click',async()=>{b.disabled=true;try{await App.api(`/admin/depots/${b.dataset.depot}/verifiers/${b.dataset.user}`,{method:'DELETE'});App.setAlert(document.getElementById('alert'),'error','');App.setAlert(document.getElementById('ok'),'success','Verifier removed.');await load();}catch(e){App.setAlert(document.getElementById('alert'),'error',e.message||'Unable to remove verifier.');}finally{b.disabled=false;}}));
+}
+async function load(){try{const [d1,d2,d3]=await Promise.all([App.api('/admin/depots'),App.api('/admin/users?role=depot_operator'),App.api('/admin/users?role=collector')]);depotsCache=d1.items||[];usersCache=[...(d2.items||[]),...(d3.items||[])];render();}catch(e){App.setAlert(document.getElementById('alert'),'error',e.message||'Unable to load depots.');}}
+load();
+</script>
+<?php page_end(['role'=>'admin']); ?>
